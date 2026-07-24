@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClipSync - Instant Clipboard Sharing</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #1a1a2e;
+            --bg-input: #16162a;
+            --accent: #6366f1;
+            --accent-light: #818cf8;
+            --accent-dark: #4f46e5;
+            --accent-glow: rgba(99, 102, 241, 0.3);
+            --success: #10b981;
+            --success-glow: rgba(16, 185, 129, 0.3);
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border: #2a2a4a;
+            --border-light: #3a3a5a;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .bg-grid {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                linear-gradient(rgba(99, 102, 241, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(99, 102, 241, 0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-gradient {
+            position: fixed;
+            top: -50%; left: -50%; width: 200%; height: 200%;
+            background: radial-gradient(ellipse at 30% 20%, rgba(99, 102, 241, 0.08) 0%, transparent 50%),
+                        radial-gradient(ellipse at 70% 80%, rgba(139, 92, 246, 0.06) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            text-align: center;
+            padding: 40px 0 30px;
+        }
+
+        .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .logo-icon {
+            width: 48px; height: 48px;
+            background: linear-gradient(135deg, var(--accent), #8b5cf6);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        .logo-icon svg { width: 26px; height: 26px; fill: white; }
+
+        .logo-text {
+            font-size: 28px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--text-primary), var(--accent-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        header p { color: var(--text-secondary); font-size: 15px; }
+
+        .tabs {
+            display: flex;
+            gap: 4px;
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            padding: 5px;
+            margin-bottom: 30px;
+            border: 1px solid var(--border);
+        }
+
+        .tab {
+            flex: 1;
+            padding: 14px 20px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .tab:hover { color: var(--text-secondary); background: var(--bg-card); }
+
+        .tab.active {
+            background: var(--accent);
+            color: white;
+            box-shadow: 0 4px 15px var(--accent-glow);
+        }
+
+        .tab svg { width: 18px; height: 18px; }
+
+        .panel { display: none; animation: fadeIn 0.4s ease; }
+        .panel.active { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 28px;
+            margin-bottom: 20px;
+            transition: border-color 0.3s ease;
+        }
+
+        .card:hover { border-color: var(--border-light); }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title .icon {
+            width: 32px; height: 32px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .card-title .icon.purple { background: rgba(99, 102, 241, 0.15); color: var(--accent-light); }
+        .card-title .icon.green { background: rgba(16, 185, 129, 0.15); color: var(--success); }
+        .card-title .icon.orange { background: rgba(245, 158, 11, 0.15); color: var(--warning); }
+
+        .card-subtitle {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+            padding-left: 42px;
+        }
+
+        .textarea-wrapper { position: relative; margin-bottom: 20px; }
+
+        textarea {
+            width: 100%;
+            min-height: 160px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            resize: vertical;
+            transition: all 0.3s ease;
+            outline: none;
+        }
+
+        textarea:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        textarea::placeholder { color: var(--text-muted); }
+
+        .char-count {
+            position: absolute;
+            bottom: 12px;
+            right: 14px;
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* CODE DISPLAY - FIXED & PROMINENT */
+        .code-display {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.15));
+            border: 2px solid var(--accent);
+            border-radius: 16px;
+            padding: 24px 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        .code-label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .code-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 48px;
+            font-weight: 800;
+            letter-spacing: 12px;
+            background: linear-gradient(135deg, #fff, var(--accent-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .code-actions { margin-left: auto; display: flex; gap: 8px; }
+
+        .btn-icon {
+            width: 40px; height: 40px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            border-radius: 10px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .btn-icon:hover { background: var(--accent); color: white; border-color: var(--accent); }
+        .btn-icon svg { width: 18px; height: 18px; }
+
+        .btn {
+            padding: 14px 28px;
+            border: none;
+            border-radius: 12px;
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn svg { width: 18px; height: 18px; }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            color: white;
+            box-shadow: 0 4px 15px var(--accent-glow);
+        }
+
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 25px var(--accent-glow); }
+        .btn-primary:active { transform: translateY(0); }
+
+        .btn-success {
+            background: linear-gradient(135deg, var(--success), #059669);
+            color: white;
+            box-shadow: 0 4px 15px var(--success-glow);
+        }
+
+        .btn-success:hover { transform: translateY(-2px); box-shadow: 0 6px 25px var(--success-glow); }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+
+        .btn-outline:hover { background: var(--bg-card); border-color: var(--accent); color: var(--accent-light); }
+
+        .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+
+        .code-input-group { display: flex; gap: 10px; margin-bottom: 20px; }
+
+        /* Center the receive panel input and put the button below the input */
+        .panel#panel-receive .code-input-group {
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .panel#panel-receive .code-input {
+            max-width: 220px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .panel#panel-receive .code-input-group .btn {
+            width: 220px;
+            flex: none;
+        }
+
+        .code-input {
+            flex: 1;
+            max-width: 200px;
+            background: var(--bg-input);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            padding: 14px 20px;
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 6px;
+            text-align: center;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .code-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+        .code-input::placeholder { color: var(--text-muted); letter-spacing: 4px; font-size: 18px; }
+
+        .result-area {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 20px;
+            margin-top: 16px;
+            display: none;
+        }
+
+        .result-area.visible { display: block; animation: fadeIn 0.4s ease; }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .result-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .result-time {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .result-content {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--text-primary);
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .result-content::-webkit-scrollbar { width: 6px; }
+        .result-content::-webkit-scrollbar-track { background: transparent; }
+        .result-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+        .status {
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 500;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .status.visible { display: flex; }
+        .status.success { background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); color: var(--success); }
+        .status.error { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: var(--danger); }
+        .status.info { background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.2); color: var(--accent-light); }
+        .status svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .history-list::-webkit-scrollbar { width: 6px; }
+        .history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+        .history-item {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .history-item:hover { border-color: var(--accent); background: rgba(99, 102, 241, 0.05); }
+
+        .history-code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 4px;
+            color: var(--accent-light);
+            min-width: 60px;
+        }
+
+        .history-preview {
+            flex: 1;
+            font-size: 13px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .history-time {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .history-delete {
+            width: 30px; height: 30px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .history-delete:hover { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+        .history-delete svg { width: 16px; height: 16px; }
+
+        .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+        .empty-state svg { width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5; }
+        .empty-state p { font-size: 14px; }
+
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px 24px;
+            color: var(--text-primary);
+            font-size: 14px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 1000;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .toast.visible { transform: translateX(-50%) translateY(0); }
+        .toast svg { width: 20px; height: 20px; color: var(--success); }
+
+        .listening-indicator {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 16px;
+            background: rgba(99, 102, 241, 0.1);
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            border-radius: 12px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            color: var(--accent-light);
+        }
+
+        .listening-indicator.visible { display: flex; }
+
+        .pulse {
+            width: 10px; height: 10px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.5); }
+            70% { box-shadow: 0 0 0 10px rgba(99, 102, 241, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+        }
+
+        .toggle-wrapper { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+
+        .toggle {
+            position: relative;
+            width: 44px; height: 24px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .toggle.active { background: var(--accent); border-color: var(--accent); }
+
+        .toggle-knob {
+            position: absolute;
+            top: 2px; left: 2px;
+            width: 18px; height: 18px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s ease;
+        }
+
+        .toggle.active .toggle-knob { transform: translateX(20px); }
+
+        .toggle-label { font-size: 13px; color: var(--text-secondary); }
+
+        .settings-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+        .settings-label { font-size: 13px; color: var(--text-muted); font-weight: 500; }
+
+        .expiry-select {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px 12px;
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .expiry-select:focus { border-color: var(--accent); }
+        .expiry-select option { background: var(--bg-card); }
+
+        .share-url {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-top: 12px;
+            margin-bottom: 16px;
+        }
+
+        .share-url input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            outline: none;
+        }
+
+        .share-url .btn-icon { width: 32px; height: 32px; }
+        .share-url .btn-icon svg { width: 14px; height: 14px; }
+
+        /* Code display animation */
+        @keyframes codeAppear {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .code-animate {
+            animation: codeAppear 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @media (max-width: 640px) {
+            .container { padding: 12px; }
+            header { padding: 24px 0 20px; }
+            .logo-text { font-size: 22px; }
+            .card { padding: 20px; }
+            .code-value { font-size: 36px; letter-spacing: 8px; }
+            .code-input { max-width: 140px; font-size: 20px; letter-spacing: 4px; }
+            .btn { padding: 12px 20px; font-size: 13px; }
+            .btn-group { flex-direction: column; }
+            .btn-group .btn { width: 100%; }
+            .code-input-group { flex-direction: column; }
+            .code-input { max-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="bg-gradient"></div>
+
+    <div class="container">
+        <header>
+            <div class="logo">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 2h-4.18C14.4.84 13.3 0 12 0c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 18H5V4h2v3h10V4h2v16z"/></svg>
+                </div>
+                <span class="logo-text">ClipSync</span>
+            </div>
+            <p>Instantly share clipboard content between browsers using a 4-digit code</p>
+        </header>
+
+        <div class="tabs">
+            <button class="tab active" data-tab="send">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                Send
+            </button>
+            <button class="tab" data-tab="receive">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                Receive
+            </button>
+            <button class="tab" data-tab="history">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                History
+            </button>
+        </div>
+
+        <!-- SEND PANEL -->
+        <div class="panel active" id="panel-send">
+            <div class="card">
+                <div class="card-title">
+                    <div class="icon purple">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    </div>
+                    Paste Your Content
+                </div>
+                <p class="card-subtitle">Enter any text, code, or data you want to share</p>
+
+                <div class="textarea-wrapper">
+                    <textarea id="sendContent" placeholder="Type or paste your content here..." oninput="updateCharCount()"></textarea>
+                    <span class="char-count" id="charCount">0 / 10000</span>
+                </div>
+
+                <div class="settings-row">
+                    <span class="settings-label">Auto-expire:</span>
+                    <select class="expiry-select" id="expirySelect">
+                        <option value="5">5 minutes</option>
+                        <option value="15">15 minutes</option>
+                        <option value="30" selected>30 minutes</option>
+                        <option value="60">1 hour</option>
+                        <option value="1440">24 hours</option>
+                    </select>
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="generateCode()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                        Generate Code & Send
+                    </button>
+                    <button class="btn btn-outline" onclick="clearSend()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+                        Clear
+                    </button>
+                </div>
+            </div>
+
+            <div class="status" id="sendStatus">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span id="sendStatusText"></span>
+            </div>
+
+            <div class="card" id="codeCard" style="display:none;">
+                <div class="card-title">
+                    <div class="icon green">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+                    </div>
+                    Share Code
+                </div>
+                <p class="card-subtitle">Share this 4-digit code with the receiver</p>
+
+                <div class="code-display">
+                    <div>
+                        <div class="code-label">Your Code</div>
+                        <div class="code-value code-animate" id="generatedCode">----</div>
+                    </div>
+                    <div class="code-actions">
+                        <button class="btn-icon" onclick="copyCode()" title="Copy code">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="share-url">
+                    <input type="text" id="shareUrl" readonly>
+                    <button class="btn-icon" onclick="copyUrl()" title="Copy URL">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                    </button>
+                </div>
+
+                <div class="btn-group">
+                    <button class="btn btn-success" onclick="startListening()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        Watch for Access
+                    </button>
+                </div>
+            </div>
+
+            <div class="listening-indicator" id="listeningIndicator">
+                <div class="pulse"></div>
+                <span>Waiting for receiver... This tab will show when someone accesses your data.</span>
+            </div>
+        </div>
+
+        <!-- RECEIVE PANEL -->
+        <div class="panel" id="panel-receive">
+            <div class="card">
+                <div class="card-title">
+                    <div class="icon purple">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+                    </div>
+                    Enter Code
+                </div>
+                <p class="card-subtitle">Enter the 4-digit code to retrieve shared content</p>
+
+                <div class="code-input-group">
+                    <input type="text" class="code-input" id="receiveCode" maxlength="4" placeholder="____" oninput="handleCodeInput(this)" onkeydown="handleCodeKeydown(event)">
+                    <button class="btn btn-primary" onclick="fetchContent()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                        Retrieve
+                    </button>
+                </div>
+            </div>
+
+            <div class="status" id="receiveStatus">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span id="receiveStatusText"></span>
+            </div>
+
+            <div class="result-area" id="resultArea">
+                <div class="result-header">
+                    <span class="result-label">Retrieved Content</span>
+                    <span class="result-time" id="resultTime"></span>
+                </div>
+                <div class="result-content" id="resultContent"></div>
+                <div class="btn-group" style="margin-top: 14px;">
+                    <button class="btn btn-success" onclick="copyResult()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                        Copy to Clipboard
+                    </button>
+                    <button class="btn btn-outline" onclick="clearResult()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+                        Clear
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- HISTORY PANEL -->
+        <div class="panel" id="panel-history">
+            <div class="card">
+                <div class="card-title">
+                    <div class="icon orange">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                    </div>
+                    Clipboard History
+                </div>
+                <p class="card-subtitle">Your recently shared clips (stored locally)</p>
+
+                <div class="btn-group" style="margin-bottom: 16px;">
+                    <button class="btn btn-outline" onclick="clearHistory()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+                        Clear All History
+                    </button>
+                </div>
+
+                <div class="history-list" id="historyList">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+                        <p>No clips yet. Start by sending some content!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+        <span id="toastText"></span>
+    </div>
+
+    <script>
+        const CLIP_PREFIX = 'clipsync_';
+        const HISTORY_KEY = 'clipsync_history';
+
+        function generateRandomCode() {
+            return Math.floor(1000 + Math.random() * 9000).toString();
+        }
+
+        function saveClip(code, content, expiryMinutes) {
+            const data = {
+                content: content,
+                timestamp: Date.now(),
+                expiry: Date.now() + (expiryMinutes * 60 * 1000),
+                accessed: false,
+                accessCount: 0
+            };
+            localStorage.setItem(CLIP_PREFIX + code, JSON.stringify(data));
+            return data;
+        }
+
+        function getClip(code) {
+            const raw = localStorage.getItem(CLIP_PREFIX + code);
+            if (!raw) return null;
+            const data = JSON.parse(raw);
+            if (Date.now() > data.expiry) {
+                localStorage.removeItem(CLIP_PREFIX + code);
+                return null;
+            }
+            return data;
+        }
+
+        function markClipAccessed(code) {
+            const data = getClip(code);
+            if (data) {
+                data.accessed = true;
+                data.accessCount++;
+                data.lastAccess = Date.now();
+                localStorage.setItem(CLIP_PREFIX + code, JSON.stringify(data));
+                return data;
+            }
+            return null;
+        }
+
+        function generateCode() {
+            try {
+                const contentEl = document.getElementById('sendContent');
+                const content = contentEl.value.trim();
+                
+                if (!content) {
+                    showStatus('sendStatus', 'sendStatusText', 'Please enter some content first', 'error');
+                    contentEl.focus();
+                    return;
+                }
+
+                const expirySelect = document.getElementById('expirySelect');
+                const expiry = parseInt(expirySelect.value);
+                let code;
+                
+                // Ensure unique code
+                let attempts = 0;
+                do {
+                    code = generateRandomCode();
+                    attempts++;
+                    if (attempts > 100) {
+                        // Fallback: just use a random code, collision is extremely unlikely
+                        break;
+                    }
+                } while (localStorage.getItem(CLIP_PREFIX + code));
+
+                // Save to localStorage
+                saveClip(code, content, expiry);
+                
+                // Save to history
+                addToHistory(code, content);
+
+                // Set the code in the display element
+                const codeElement = document.getElementById('generatedCode');
+                codeElement.textContent = code;
+                
+                // Force re-trigger animation
+                codeElement.classList.remove('code-animate');
+                void codeElement.offsetWidth; // trigger reflow
+                codeElement.classList.add('code-animate');
+
+                // Set share URL
+                const shareUrlEl = document.getElementById('shareUrl');
+                shareUrlEl.value = window.location.origin + window.location.pathname + '?code=' + code;
+
+                // Show the code card
+                const codeCard = document.getElementById('codeCard');
+                codeCard.style.display = 'block';
+
+                // Show success status
+                showStatus('sendStatus', 'sendStatusText', 'Code ' + code + ' generated! Share it to transfer your data.', 'success');
+                showToast('Code generated: ' + code);
+
+                // Store current code for listening
+                window.currentCode = code;
+
+                console.log('Code generated:', code);
+                console.log('Stored in localStorage:', CLIP_PREFIX + code);
+                
+            } catch (error) {
+                console.error('Error generating code:', error);
+                showStatus('sendStatus', 'sendStatusText', 'Error: ' + error.message, 'error');
+            }
+        }
+
+        function startListening() {
+            if (!window.currentCode) {
+                showStatus('sendStatus', 'sendStatusText', 'Generate a code first!', 'error');
+                return;
+            }
+            
+            document.getElementById('listeningIndicator').classList.add('visible');
+            
+            window.listenInterval = setInterval(function() {
+                try {
+                    const data = getClip(window.currentCode);
+                    if (data && data.accessed) {
+                        clearInterval(window.listenInterval);
+                        document.getElementById('listeningIndicator').classList.remove('visible');
+                        showStatus('sendStatus', 'sendStatusText', 'Your data has been accessed ' + data.accessCount + ' time(s)!', 'success');
+                        showToast('Someone accessed your data!');
+                    }
+                } catch (e) {
+                    console.error('Listening error:', e);
+                }
+            }, 1500);
+
+            // Stop after expiry
+            setTimeout(function() {
+                if (window.listenInterval) {
+                    clearInterval(window.listenInterval);
+                    document.getElementById('listeningIndicator').classList.remove('visible');
+                }
+            }, parseInt(document.getElementById('expirySelect').value) * 60 * 1000);
+        }
+
+        function fetchContent() {
+            try {
+                const codeInput = document.getElementById('receiveCode');
+                const code = codeInput.value.trim();
+                
+                if (code.length !== 4) {
+                    showStatus('receiveStatus', 'receiveStatusText', 'Please enter a valid 4-digit code', 'error');
+                    return;
+                }
+
+                const data = getClip(code);
+                if (!data) {
+                    showStatus('receiveStatus', 'receiveStatusText', 'Code ' + code + ' not found or expired', 'error');
+                    document.getElementById('resultArea').classList.remove('visible');
+                    return;
+                }
+
+                markClipAccessed(code);
+
+                // Display result
+                document.getElementById('resultContent').textContent = data.content;
+                document.getElementById('resultTime').textContent = new Date(data.timestamp).toLocaleString();
+                document.getElementById('resultArea').classList.add('visible');
+
+                showStatus('receiveStatus', 'receiveStatusText', 'Successfully retrieved data from code ' + code, 'success');
+                showToast('Data retrieved successfully!');
+            } catch (error) {
+                console.error('Fetch error:', error);
+                showStatus('receiveStatus', 'receiveStatusText', 'Error: ' + error.message, 'error');
+            }
+        }
+
+        function handleCodeInput(input) {
+            input.value = input.value.replace(/[^0-9]/g, '').slice(0, 4);
+        }
+
+        function handleCodeKeydown(e) {
+            if (e.key === 'Enter') {
+                fetchContent();
+            }
+        }
+
+        function copyCode() {
+            const code = document.getElementById('generatedCode').textContent;
+            navigator.clipboard.writeText(code).then(function() {
+                showToast('Code copied!');
+            }).catch(function() {
+                // Fallback for older browsers
+                const textarea = document.createElement('textarea');
+                textarea.value = code;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast('Code copied!');
+            });
+        }
+
+        function copyUrl() {
+            const url = document.getElementById('shareUrl').value;
+            navigator.clipboard.writeText(url).then(function() {
+                showToast('URL copied!');
+            }).catch(function() {
+                const textarea = document.createElement('textarea');
+                textarea.value = url;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast('URL copied!');
+            });
+        }
+
+        function copyResult() {
+            const content = document.getElementById('resultContent').textContent;
+            navigator.clipboard.writeText(content).then(function() {
+                showToast('Content copied to clipboard!');
+            }).catch(function() {
+                const textarea = document.createElement('textarea');
+                textarea.value = content;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showToast('Content copied!');
+            });
+        }
+
+        function clearSend() {
+            document.getElementById('sendContent').value = '';
+            document.getElementById('codeCard').style.display = 'none';
+            document.getElementById('listeningIndicator').classList.remove('visible');
+            hideStatus('sendStatus');
+            updateCharCount();
+        }
+
+        function clearResult() {
+            document.getElementById('resultArea').classList.remove('visible');
+            document.getElementById('receiveCode').value = '';
+            hideStatus('receiveStatus');
+        }
+
+        function addToHistory(code, content) {
+            try {
+                let history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+                history.unshift({
+                    code: code,
+                    preview: content.substring(0, 50) + (content.length > 50 ? '...' : ''),
+                    content: content,
+                    timestamp: Date.now()
+                });
+                history = history.slice(0, 20);
+                localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+            } catch (e) {
+                console.error('History error:', e);
+            }
+        }
+
+        function renderHistory() {
+            const history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            const list = document.getElementById('historyList');
+
+            if (history.length === 0) {
+                list.innerHTML = '<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/></svg><p>No clips yet. Start by sending some content!</p></div>';
+                return;
+            }
+
+            list.innerHTML = history.map(function(item, index) {
+                return '<div class="history-item" onclick="loadFromHistory(' + index + ')">' +
+                    '<span class="history-code">' + item.code + '</span>' +
+                    '<span class="history-preview">' + escapeHtml(item.preview) + '</span>' +
+                    '<span class="history-time">' + formatTime(item.timestamp) + '</span>' +
+                    '<button class="history-delete" onclick="event.stopPropagation(); deleteHistoryItem(' + index + ')">' +
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
+                    '</button></div>';
+            }).join('');
+        }
+
+        function loadFromHistory(index) {
+            const history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            const item = history[index];
+            if (item) {
+                document.getElementById('sendContent').value = item.content;
+                updateCharCount();
+                switchTab('send');
+                showToast('Content loaded from history');
+            }
+        }
+
+        function deleteHistoryItem(index) {
+            let history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            history.splice(index, 1);
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+            renderHistory();
+        }
+
+        function clearHistory() {
+            if (confirm('Clear all history?')) {
+                localStorage.setItem(HISTORY_KEY, '[]');
+                renderHistory();
+                showToast('History cleared');
+            }
+        }
+
+        function switchTab(tabName) {
+            // Update tabs
+            document.querySelectorAll('.tab').forEach(function(tab) {
+                tab.classList.remove('active');
+                if (tab.getAttribute('data-tab') === tabName) {
+                    tab.classList.add('active');
+                }
+            });
+
+            // Update panels
+            document.querySelectorAll('.panel').forEach(function(panel) {
+                panel.classList.remove('active');
+            });
+            
+            const targetPanel = document.getElementById('panel-' + tabName);
+            if (targetPanel) {
+                targetPanel.classList.add('active');
+            }
+
+            if (tabName === 'history') {
+                renderHistory();
+            }
+        }
+
+        function showStatus(id, textId, message, type) {
+            const el = document.getElementById(id);
+            const textEl = document.getElementById(textId);
+            el.className = 'status visible ' + type;
+            textEl.textContent = message;
+        }
+
+        function hideStatus(id) {
+            document.getElementById(id).classList.remove('visible');
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastText').textContent = message;
+            toast.classList.add('visible');
+            setTimeout(function() {
+                toast.classList.remove('visible');
+            }, 3000);
+        }
+
+        function updateCharCount() {
+            const len = document.getElementById('sendContent').value.length;
+            document.getElementById('charCount').textContent = len + ' / 10000';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatTime(ts) {
+            const diff = Date.now() - ts;
+            if (diff < 60000) return 'just now';
+            if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+            if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+            return new Date(ts).toLocaleDateString();
+        }
+
+        function checkUrlForCode() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const code = params.get('code');
+                if (code && code.length === 4) {
+                    document.getElementById('receiveCode').value = code;
+                    switchTab('receive');
+                    setTimeout(fetchContent, 500);
+                }
+            } catch (e) {
+                console.error('URL param error:', e);
+            }
+        }
+
+        // Cross-tab sync via storage event
+        window.addEventListener('storage', function(e) {
+            if (e.key && e.key.startsWith(CLIP_PREFIX)) {
+                const code = e.key.replace(CLIP_PREFIX, '');
+                if (window.currentCode === code) {
+                    try {
+                        const data = JSON.parse(e.newValue);
+                        if (data && data.accessed) {
+                            clearInterval(window.listenInterval);
+                            document.getElementById('listeningIndicator').classList.remove('visible');
+                            showStatus('sendStatus', 'sendStatusText', 'Your data has been accessed ' + data.accessCount + ' time(s)!', 'success');
+                            showToast('Someone accessed your data!');
+                        }
+                    } catch (err) {
+                        console.error('Storage event error:', err);
+                    }
+                }
+            }
+        });
+
+        // Init
+        checkUrlForCode();
+        updateCharCount();
+
+        // Setup tab click handlers
+        document.querySelectorAll('.tab').forEach(function(tab) {
+            tab.addEventListener('click', function() {
+                switchTab(this.getAttribute('data-tab'));
+            });
+        });
+
+        // Cleanup expired clips periodically
+        setInterval(function() {
+            const keys = Object.keys(localStorage).filter(function(k) { return k.startsWith(CLIP_PREFIX); });
+            keys.forEach(function(key) {
+                try {
+                    const data = JSON.parse(localStorage.getItem(key));
+                    if (Date.now() > data.expiry) {
+                        localStorage.removeItem(key);
+                    }
+                } catch (e) {
+                    localStorage.removeItem(key);
+                }
+            });
+        }, 60000);
+    </script>
+</body>
+</html>
